@@ -44,6 +44,10 @@ npm run pack:cognigy
 
 Upload the generated `.tgz` file via **Manage > Extensions** in Cognigy.AI.
 
+## Version 1.4.1
+
+Version `1.4.1` adds **Get Device Limit** and **Clear User Devices** for the [Too Many Devices flow](#too-many-devices-flow).
+
 ## Version 1.4.0 upgrade
 
 Version `1.4.0` exposes **Exchange SSO Token** and **Issue Coupon**, adds **Get Audit Events**, and aligns coupon idempotency and error routing with the latest Agent API V1 guide. Coupon flows must provide a unique `transactionId`; audit queries must provide exactly one of user ID or phone.
