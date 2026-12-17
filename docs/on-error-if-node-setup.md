@@ -45,7 +45,7 @@ HTTP status alone is not sufficiently granular: `1002`, `1003`, and `1004` all u
 | `1003` | `InvalidSignature` | 401 | `invalidSignature` | Do not retry. Check API key, signature configuration, timestamp parsing, and clock drift (allowed window is +/-10 minutes). |
 | `1004` | `SessionInvalid` | 401 | `sessionInvalid` | Recover the lost session. Replay only when the original operation is safe. |
 | `1005` | `InsufficientScope` | 403 | `insufficientScope` | Do not repeat the unchanged request. Correct permissions or endpoint scope. |
-| `1007` | `DuplicateIdempotencyKey` | 409 | `duplicateIdempotencyKey` | Do not retry with the same coupon `transactionId`; no second coupon was issued by the duplicate request. |
+| `1007` | `DuplicateIdempotencyKey` | 409 | `duplicateIdempotencyKey` | For coupon issuance, the ID was reused with a different `scheduleId` or while the original request was still in progress. Do not switch IDs to force a second issuance. A retry of a completed issue with the same ID and `scheduleId` returns the original result as `200`, not this error. |
 | `89` | `InvalidSubscriptionId` | 400 | `badRequest` | Do not retry; correct the subscription ID. |
 | `90` | `SubscriptionNotFound` | 404 | `subscriptionNotFound` | Do not retry cancellation; refresh user state. |
 | `91` | `InvalidSubscriptionMemberId` | 403 | `notOwner` | Only the owner may cancel; do not retry. |

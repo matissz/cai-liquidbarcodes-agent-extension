@@ -142,7 +142,11 @@ Requires `coupon:issue` and a positive `scheduleId`. A successful response is `{
 }
 ```
 
-`scheduleId` is required. `expirationDate` is optional but must be future-dated when supplied. `transactionId` is required, unique per intended coupon, and at most 128 characters. Reuse the same ID only when retrying the same uncertain request. A duplicate returns `DuplicateIdempotencyKey` (`1007`) and does not issue another coupon.
+`scheduleId` is required. `expirationDate` is optional but must be future-dated when supplied. `transactionId` is required, unique per intended coupon, and at most 128 characters. Generate it once per logical coupon issuance and reuse it when retrying after a timeout or lost response; do not generate a new ID for each HTTP attempt.
+
+`transactionId` provides idempotency and duplicate-issuance protection. After a successful issue, its key is scoped by integration and member (`customerId:memberId:transactionId`) and retained for 24 hours. A retry with the same `scheduleId` returns `200` with the original `contentId` and `scheduleId`, without issuing another coupon. Reusing the ID with a different `scheduleId`, or while the original request is still in progress, returns `409 DuplicateIdempotencyKey` (`1007`). If the original request failed for any reason, including an inactive schedule, a limit rejection, or an upstream error, the key is automatically removed and a retry is treated as a fresh request.
+
+The Postman collection overwrites `transactionId` with a new UUID only for convenient exploratory testing. Production clients should generate an ID when one is not supplied, preserve any explicitly supplied ID, and reuse that same ID for retries of the logical issuance.
 
 Only Liquid Barcodes-approved schedules can be issued. Success returns `contentId` and `scheduleId`; the coupon is viewed in the mobile app. Unavailable schedules return `RequestRejected` (`1000`).
 

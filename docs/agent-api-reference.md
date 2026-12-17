@@ -48,6 +48,48 @@ Liquid Barcodes provides a **signature salt** -- a separate secret used only whe
 
 ## Endpoints
 
+### Cognigy node implementation coverage
+
+The table below compares the requests in the latest supplied Postman collection with the current source and the nodes registered by [src/module.ts](../src/module.ts). Query-string variants of the same operation are listed once because one node can supply the optional filters.
+
+Status meanings:
+
+- **Available node** — implemented and registered in the extension, so it is usable in Cognigy.
+- **Source only** — a node implementation and tests exist, but the node is not registered in `src/module.ts` and is therefore not available in the packaged extension.
+- **Not implemented** — no matching node implementation exists.
+
+| Postman operation | Cognigy node | Status |
+|---|---|---|
+| `POST /v1/auth/sso` | Exchange SSO Token | **Available node** |
+| `POST /v1/auth/otp/start` | Start OTP | **Available node** |
+| `POST /v1/auth/otp/verify` | Verify OTP | **Available node** |
+| `GET /v1/user` | Get User Profile | **Available node** |
+| `POST /v1/subscriptions/cancel` | Cancel Subscription | **Available node** |
+| `POST /v1/coupons/issue` | Issue Coupon | **Available node** |
+| `GET /v1/stores` (with optional `storeId`) | Get Stores | **Source only** |
+| `GET /v1/stores/machines/status` | Get Stores Machines Status | **Source only** |
+| `GET /v1/receipts` (with optional `storeId` and `dateFrom`) | Get Receipts | **Source only** |
+| `GET /v1/subscriptions/{subscriptionId}/users` | Get Subscription Users | **Source only** |
+| `POST /v1/subscriptions/{subscriptionId}/users` | Add Subscription User | **Source only** |
+| `DELETE /v1/subscriptions/{subscriptionId}/users/{id}` | Remove Subscription User | **Source only** |
+| `PUT /v1/user/plate-number` | Set Plate Number | **Source only** |
+| `PATCH /v1/user/name` | — | **Not implemented** |
+| `PATCH /v1/user/address` | — | **Not implemented** |
+| `PUT /v1/user/gender` | — | **Not implemented** |
+| `PUT /v1/user/culture` | — | **Not implemented** |
+| `PUT /v1/user/date-of-birth` | — | **Not implemented** |
+| `PUT /v1/user/emails` | — | **Not implemented** |
+| `PUT /v1/user/preferred-stores` | — | **Not implemented** |
+| `PUT /v1/user/default-payment-method` | — | **Not implemented** |
+| `POST /v1/user/consents/{consentId}` | — | **Not implemented** |
+| `DELETE /v1/user/consents/{consentId}` | — | **Not implemented** |
+| `POST /v1/user/groups/{groupId}` | — | **Not implemented** |
+| `DELETE /v1/user/groups/{groupId}` | — | **Not implemented** |
+
+The extension also contains registered nodes for `GET /v1/audit-events`, `GET /v1/user/devices/limit`, and `POST /v1/user/devices/clear`. These operations are documented by the current partner guide but are absent from the supplied Postman collection, so they are not included in the collection coverage totals.
+
+**Collection coverage summary:** 25 distinct method/path operations; 6 are available as packaged Cognigy nodes, 7 have source-only node implementations, and 12 are not implemented. The source-only Get Stores and Get Receipts nodes each cover both the unfiltered and filtered Postman requests for their operation.
+
 ### Authorization
 
 #### POST `/v1/auth/sso` -- Exchange SSO Token
@@ -587,6 +629,21 @@ Confirm `scheduleId` selection for a single car wash with Liquid Barcodes.
 | `transactionId` | string | Yes | Client-generated unique transaction reference, up to 128 characters. |
 
 **Response 200:** `{ "contentId": 123, "scheduleId": 456 }`.
+
+#### Coupon issuance idempotency
+
+`transactionId` identifies one logical coupon issuance, not one HTTP attempt. Generate it once and preserve it for every retry of that issuance. If a request times out or its response is lost, retry with the original ID.
+
+After a successful issue, the idempotency key is retained for 24 hours and scoped by integration and member as `customerId:memberId:transactionId`. Reusing the key behaves as follows:
+
+| Retry state | Result |
+|---|---|
+| Original succeeded and retry uses the same `scheduleId` | `200 OK` with the original `contentId` and `scheduleId`; no second coupon is issued. |
+| Original succeeded and retry uses a different `scheduleId` | `409 DuplicateIdempotencyKey` (`1007`). |
+| Original request is still in progress | `409 DuplicateIdempotencyKey` (`1007`). |
+| Original failed, including an inactive schedule, exceeded limit, or upstream error | The key is cleaned up automatically; the retry is handled as a fresh request. |
+
+The Postman pre-request script unconditionally replaces `transactionId` with a UUID only to make exploratory testing convenient and avoid conflicts between manual runs. Production clients must not copy that behavior. They should generate a UUID only when the logical issuance has no transaction ID and preserve an explicitly supplied ID for retries.
 
 **Error responses:** [400](#error-response-400), [401](#error-response-401)
 
